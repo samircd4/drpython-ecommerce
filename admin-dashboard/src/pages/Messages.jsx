@@ -5,6 +5,10 @@ import useChatSocket from "../hooks/useChatSocket";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "react-router-dom";
+import toast from "react-hot-toast";
+
+// Messages loaded per step (the API's ?limit= mode returns the newest N, oldest first)
+const MESSAGE_PAGE = 50;
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api';
 const BACKEND_URL = API_BASE.replace(/\/api\/?$/, '');
@@ -26,6 +30,9 @@ const Messages = () => {
     const [replyTo, setReplyTo] = useState(null); // New: track message being replied to
     const [isLoadingChats, setIsLoadingChats] = useState(true);
     const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+    const [loadingOlder, setLoadingOlder] = useState(false);
+    const [conversationsPage, setConversationsPage] = useState({ page: 1, hasMore: false });
+    const skipAutoScrollRef = useRef(false);
     const [showChatOnMobile, setShowChatOnMobile] = useState(false);
     
     // Mobile Touch/Long-Press State
@@ -66,12 +73,15 @@ const Messages = () => {
         try {
             // Mark as read on backend
             await api.patch(`/chats/read/${chat.id}/`);
-            
-            const response = await api.get(`/chats/${chat.id}/messages/`);
+
+            // Newest messages first (plain list, oldest to newest); older ones load on demand
+            const response = await api.get(`/chats/${chat.id}/messages/`, { params: { limit: MESSAGE_PAGE } });
             const messageData = Array.isArray(response.data) ? response.data : (response.data?.results || []);
 
             setChats(prevChats => prevChats.map(c =>
-                Number(c.id) === Number(chat.id) ? { ...c, messages: messageData, unread: 0, unread_count: 0 } : c
+                Number(c.id) === Number(chat.id)
+                    ? { ...c, messages: messageData, hasOlder: messageData.length === MESSAGE_PAGE, unread: 0, unread_count: 0 }
+                    : c
             ));
             // Trigger global refresh for badges
             window.dispatchEvent(new CustomEvent('unreadCountRefresh'));
@@ -82,21 +92,64 @@ const Messages = () => {
         }
     }, []);
 
-    // Initial fetch of conversations
+    const loadOlderMessages = async (chat) => {
+        const oldest = chat.messages?.[0];
+        if (!oldest || loadingOlder) return;
+        setLoadingOlder(true);
+        try {
+            const response = await api.get(`/chats/${chat.id}/messages/`, {
+                params: { limit: MESSAGE_PAGE, before: oldest.id },
+            });
+            const older = Array.isArray(response.data) ? response.data : [];
+            skipAutoScrollRef.current = true; // stay where the user is reading
+            setChats(prev => prev.map(c => {
+                if (Number(c.id) !== Number(chat.id)) return c;
+                const known = new Set((c.messages || []).map(m => m.id));
+                return {
+                    ...c,
+                    messages: [...older.filter(m => !known.has(m.id)), ...(c.messages || [])],
+                    hasOlder: older.length === MESSAGE_PAGE,
+                };
+            }));
+        } catch (error) {
+            console.error('Failed to load older messages:', error);
+            toast.error('Could not load older messages');
+        } finally {
+            setLoadingOlder(false);
+        }
+    };
+
+    const formatConversations = (list) => list.map(chat => ({
+        ...chat,
+        time: chat.updated_at ? formatLocalTime(new Date(chat.updated_at)) : chat.time
+    }));
+
+    const loadMoreConversations = async () => {
+        if (!conversationsPage.hasMore || isLoadingChats) return;
+        const nextPage = conversationsPage.page + 1;
+        try {
+            const response = await api.get('/chats/', { params: { page: nextPage } });
+            const more = formatConversations(response.data?.results || []);
+            setChats(prev => {
+                const known = new Set(prev.map(c => c.id));
+                return [...prev, ...more.filter(c => !known.has(c.id))];
+            });
+            setConversationsPage({ page: nextPage, hasMore: Boolean(response.data?.next) });
+        } catch (error) {
+            console.error('Failed to load more conversations:', error);
+            toast.error('Could not load more conversations');
+        }
+    };
+
+    // Initial fetch of conversations (20 most recent; more load on demand)
     useEffect(() => {
         const fetchConversations = async () => {
             setIsLoadingChats(true);
             try {
-                const response = await api.get('/chats/');
+                const response = await api.get('/chats/', { params: { page: 1 } });
                 const conversationData = Array.isArray(response.data) ? response.data : (response.data?.results || []);
-                
-                // Format times for initial load
-                const formatted = conversationData.map(chat => ({
-                    ...chat,
-                    time: chat.updated_at ? formatLocalTime(new Date(chat.updated_at)) : chat.time
-                }));
-                
-                setChats(formatted);
+                setChats(formatConversations(conversationData));
+                setConversationsPage({ page: 1, hasMore: Boolean(response.data?.next) });
             } catch (error) {
                 console.error("Messages: Failed to fetch conversations", error);
             } finally {
@@ -104,6 +157,7 @@ const Messages = () => {
             }
         };
         fetchConversations();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [location.state?.userId]);
 
     // Effect to handle redirection from other pages (Dashboard/Notifications)
@@ -130,6 +184,10 @@ const Messages = () => {
     };
 
     useEffect(() => {
+        if (skipAutoScrollRef.current) {
+            skipAutoScrollRef.current = false;
+            return;
+        }
         scrollToBottom();
     }, [activeChat?.messages]);
 
@@ -429,6 +487,14 @@ const Messages = () => {
                                 );
                             })
                         )}
+                        {!isLoadingChats && conversationsPage.hasMore && (
+                            <button
+                                onClick={loadMoreConversations}
+                                className="w-full py-3 text-sm font-medium text-blue-400 hover:bg-slate-800 transition-colors cursor-pointer"
+                            >
+                                Load more conversations
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -517,6 +583,17 @@ const Messages = () => {
                                     </div>
                                 ) : Array.isArray(activeChat.messages) && (
                                     <>
+                                        {activeChat.hasOlder && (
+                                            <div className="flex justify-center">
+                                                <button
+                                                    onClick={() => loadOlderMessages(activeChat)}
+                                                    disabled={loadingOlder}
+                                                    className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-60"
+                                                >
+                                                    {loadingOlder ? 'Loading…' : 'Load older messages'}
+                                                </button>
+                                            </div>
+                                        )}
                                         {activeChat.messages.filter(msg => msg.text || msg.image || msg.video).map((msg, index) => {
                                             const isMe = Number(msg.sender?.id) === Number(user?.id);
                                             const isLongPressed = longPressedMsgId === msg.id;

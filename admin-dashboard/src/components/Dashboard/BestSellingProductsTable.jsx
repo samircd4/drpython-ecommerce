@@ -2,6 +2,7 @@ import React from 'react';
 import { Eye, Pencil, Trash2, Star } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import useProductLink from '../../hooks/useProductLink';
+import { storefrontProductUrl } from '../../config/appConfig';
 import { useStoreConfig } from '../../hooks/useStoreConfig';
 import { useAuth } from '../../Context/AuthContext';
 
@@ -141,7 +142,7 @@ const BestSellingProductsTable = ({ products, sortColumn, sortDirection, handleS
                                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium" onClick={(e) => e.stopPropagation()}>
                                     <div className="flex space-x-2">
                                         <button 
-                                            onClick={() => window.open(`${import.meta.env.VITE_FRONTEND_URL || 'https://sarker.shop'}/products/${product.slug}`, '_blank')}
+                                            onClick={() => window.open(storefrontProductUrl(product.slug), '_blank', 'noopener')}
                                             className="p-1.5 bg-purple-500/10 text-purple-400 rounded-lg hover:bg-purple-500 hover:text-white transition-all cursor-pointer"
                                         >
                                             <Eye className="h-4 w-4" />

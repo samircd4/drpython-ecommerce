@@ -11,9 +11,44 @@ class ConversationListAPIView(generics.ListAPIView):
         # Admin sees all conversations
         return Conversation.objects.all()
 
+
+class ChatUnreadCountAPIView(generics.GenericAPIView):
+    """Total unread messages across all conversations for the current staff member
+    (same rule as ConversationSerializer.unread_count: not sent by them)."""
+    permission_classes = [permissions.IsAdminUser]
+
+    def get(self, request, *args, **kwargs):
+        count = Message.objects.filter(is_read=False).exclude(sender=request.user).count()
+        return Response({'unread_count': count})
+
 class MessageListAPIView(generics.ListAPIView):
+    """
+    Messages of a conversation, oldest first.
+
+    Default: paginated (20 per page, page 1 = the oldest messages).
+    `?limit=N` (max 200): the newest N messages as a plain list, oldest first, so a chat
+    opens at the latest message. Add `?before=<message id>` to load the N messages before it.
+    """
     serializer_class = MessageSerializer
     permission_classes = [permissions.AllowAny]
+    MAX_LIMIT = 200
+
+    def list(self, request, *args, **kwargs):
+        limit = request.query_params.get('limit')
+        if not limit:
+            return super().list(request, *args, **kwargs)
+        try:
+            limit = max(1, min(int(limit), self.MAX_LIMIT))
+        except ValueError:
+            return Response({'detail': 'limit must be a number.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        queryset = self.get_queryset()
+        before = request.query_params.get('before')
+        if before and before.isdigit():
+            queryset = queryset.filter(pk__lt=int(before))
+        newest = list(queryset.order_by('-timestamp', '-pk')[:limit])
+        newest.reverse()
+        return Response(self.get_serializer(newest, many=True).data)
 
     def get_queryset(self):
         conversation_id = self.kwargs['conversation_id']

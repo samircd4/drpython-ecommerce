@@ -21,7 +21,7 @@ const fabItems = [
     { id: 'brand', label: 'Brand', icon: Tag, color: 'text-purple-400', modal: 'brand', permission: 'products.add_brand' },
     { id: 'category', label: 'Category', icon: Layers, color: 'text-emerald-400', modal: 'category', permission: 'products.add_category' },
     { id: 'order', label: 'Order', icon: ShoppingBag, color: 'text-amber-400', path: '/orders/add', permission: 'orders.add_order' },
-    { id: 'payment', label: 'Payment', icon: CreditCard, color: 'text-green-400', path: '/payments/new', permission: 'orders.add_payment' },
+    { id: 'payment', label: 'Payment', icon: CreditCard, color: 'text-green-400', path: '/payments/new', permission: 'orders.add_paymentinfo' },
     { id: 'customer', label: 'Customer', icon: Users, color: 'text-pink-400', path: '/customers/new', permission: 'accounts.add_customer' },
     { id: 'address', label: 'Address', icon: MapPin, color: 'text-orange-400', action: 'address', permission: 'accounts.add_address' },
     { id: 'coupon', label: 'Coupon', icon: Ticket, color: 'text-yellow-400', modal: 'coupon', permission: 'orders.add_coupon' },

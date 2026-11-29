@@ -14,8 +14,14 @@ export const appConfig = {
     wsUrl: normalizeUrl(getEnvValue('VITE_WS_URL', 'ws://localhost:8001/ws'), 'ws://localhost:8001/ws'),
     trackingWsUrl: normalizeUrl(getEnvValue('VITE_TRACKING_WS_URL', 'ws://localhost:8001/ws/live-insights/'), 'ws://localhost:8001/ws/live-insights/'),
     frontendUrl: normalizeUrl(getEnvValue('VITE_FRONTEND_URL', 'http://localhost:5173'), 'http://localhost:5173'),
+    // Product page route on the client's storefront (Gurudeb: /product/<slug>)
+    storefrontProductPath: normalizeUrl(getEnvValue('VITE_STOREFRONT_PRODUCT_PATH', '/product'), '/product'),
     googleClientId: getEnvValue('VITE_GOOGLE_CLIENT_ID', ''),
 };
+
+/** Public storefront URL of a product. */
+export const storefrontProductUrl = (slug) =>
+    `${appConfig.frontendUrl}${appConfig.storefrontProductPath}/${encodeURIComponent(slug)}`;
 
 
 

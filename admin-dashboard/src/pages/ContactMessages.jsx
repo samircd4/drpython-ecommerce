@@ -83,7 +83,7 @@ const ContactMessages = () => {
 
             {totalCount > 10 && (
                 <div className="mt-8 flex justify-center">
-                    <Pagination page={page} setPage={setPage} total={Math.ceil(totalCount / 10)} />
+                    <Pagination page={page} setPage={setPage} total={Math.max(1, Math.ceil(totalCount / 20))} />
                 </div>
             )}
         </div>

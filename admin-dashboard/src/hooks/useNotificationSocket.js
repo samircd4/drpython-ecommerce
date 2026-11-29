@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import api from '../api/axiosConfig';
+import { appConfig } from '../config/appConfig';
 
 // Server closes with 4003 when the token is missing/expired or the user id does not match
 const AUTH_REJECTED = 4003;
@@ -26,7 +27,7 @@ const useNotificationSocket = (userId, onNotification) => {
         if (!userId) return;
 
         isUnmountedRef.current = false;
-        const BASE_WS = (import.meta.env.VITE_WS_URL || 'ws://127.0.0.1:8000').trim();
+        const BASE_WS = appConfig.wsUrl;
         const apiPath = `/ws/notifications/${userId}/`;
 
         // Robust normalization

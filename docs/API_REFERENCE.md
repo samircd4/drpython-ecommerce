@@ -5,7 +5,7 @@ This page is a map of the endpoints. For full request and response schemas, use 
 **Base URL:** the backend root. Locally `http://localhost:8000`. In production, `https://api.<domain>` or `https://<domain>/api` (Nginx strips `/api`). Every path below is relative to that base and ends with a trailing slash unless shown otherwise.
 
 **Auth header:** `Authorization: Bearer <access>`
-**List responses:** `{count, next, previous, results[]}` (20 per page, `?page=N`)
+**List responses:** `{count, next, previous, results[]}` (20 per page by default, `?page=N`, `?page_size=` up to 100)
 **Common query parameters:** `?search=`, `?ordering=field|-field`, plus each ViewSet's filter fields
 
 Auth key: 🌐 public · 👤 authenticated (own data) · 🛠 staff with the model permission
@@ -56,11 +56,11 @@ Auth key: 🌐 public · 👤 authenticated (own data) · 🛠 staff with the mo
 | CRUD | `cart-items/` | 🌐 | |
 | CRUD | `checkout/` | 👤 | |
 | POST | `orders/` | 🌐 | Place an order (guest or customer) |
-| GET | `orders/`, `orders/<id>/` | 👤 own, 🛠 all | Each order has `status` (display name) and `status_code`. Filters: `order_status__status_code`, `payment_info__is_paid`. `?ordering=created_at|total_amount` |
+| GET | `orders/`, `orders/<id>/` | 👤 own, 🛠 all | Each order has `status` (display name) and `status_code`. Filters: `order_status__status_code`, `payment_info__is_paid`. Staff also: `?search=` (a number under 6 digits = exact order id; otherwise part of name, phone or email) and `?payment_method=a,b` (case-insensitive, any of). `?ordering=id|created_at|total_amount|full_name|order_status__sort_order|payment_info__is_paid|payment_info__payment_method` |
 | PATCH | `orders/<id>/status/` | 🛠 | `{status: "<status_code>"}`. Codes: `pending`, `confirmed`, `processing`, `shipped`, `delivered`, `cancelled`, `returned`. Returns `{new_status, status_code}`. |
 | GET | `orders/<id>/invoice/` | 👤 or 🛠 | PDF |
 | POST | `orders/validate-coupon/` | 🌐 | |
-| POST | `orders/<id>/initiate-payment/` | 🌐 | → `{payment_url, tran_id}` (SSLCommerz) |
+| POST | `orders/<id>/initiate-payment/` | 👤 owner, 🛠, or guest with `{tran_id}` | → `{payment_url, tran_id}` (SSLCommerz). An order with a customer account needs that customer's token. A guest order needs `tran_id` from its last attempt (returned to the fail and cancel pages). Otherwise 404 |
 | POST | `payment/sslcommerz/success/`, `fail/`, `cancel/`, `ipn/` | SSLCommerz | Server-to-server and browser callbacks. Never call these from the frontend. |
 | CRUD | `payments/` | 👤 or 🛠 | `PaymentInfo` |
 | CRUD | `coupons/` | 🛠 | |
@@ -92,7 +92,8 @@ Product detail (`products/<slug>/`) embeds published reviews only. Review reques
 |---|---|---|
 | GET | `chats/` | Conversation list (staff: all. Customer or guest: own via `X-Guest-ID` or `?guest_id=`) |
 | GET, POST | `chats/init/` | Get or create the current user's or guest's conversation |
-| GET | `chats/<conversation_id>/messages/` | |
+| GET | `chats/<conversation_id>/messages/` | Oldest first. Default paginated. `?limit=N` (max 200) returns the newest N as a plain list; add `?before=<message id>` for the N before it |
+| GET | `chats/unread-count/` | Staff: `{unread_count}` across all conversations |
 | POST | `chats/upload/` | Multipart image or video message |
 | POST | `chats/read/<pk>/` | Mark as read |
 

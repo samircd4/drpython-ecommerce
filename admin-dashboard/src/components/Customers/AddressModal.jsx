@@ -73,7 +73,7 @@ const AddressModal = ({ isOpen, onClose, address, onSave, mode: initialMode = 'v
 
     const fetchCustomers = async (query) => {
         try {
-            const res = await api.get('/customers/', { params: { search: query, limit: 10 } });
+            const res = await api.get('/customers/', { params: { search: query, page_size: 10 } });
             setCustomers(res.data.results || res.data);
         } catch (err) {
             console.error("Failed to fetch customers");

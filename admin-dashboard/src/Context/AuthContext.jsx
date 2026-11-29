@@ -1,5 +1,17 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import api from '../api/axiosConfig';
+import toast from 'react-hot-toast';
+import api, { SESSION_EXPIRED_EVENT } from '../api/axiosConfig';
+
+/**
+ * The one permission check for routes, menus and buttons: exact Django codename
+ * ("app_label.codename"), superusers pass everything.
+ */
+const userHasPermission = (user, permission) => {
+    if (!permission) return true;
+    if (!user) return false;
+    if (user.is_superuser) return true;
+    return (user.permissions || []).includes(permission);
+};
 
 const AuthContext = createContext();
 
@@ -45,6 +57,19 @@ export const AuthProvider = ({ children }) => {
             setLoading(false);
         };
         checkAuth();
+    }, []);
+
+    // The API client fires this when the refresh token is no longer valid
+    useEffect(() => {
+        const onExpired = () => {
+            setUser((current) => {
+                if (current) toast.error('Your session expired. Please sign in again.', { id: 'session-expired' });
+                return null;
+            });
+            localStorage.removeItem('admin_user');
+        };
+        window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+        return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
     }, []);
 
     const login = async (identifier, password) => {
@@ -108,23 +133,7 @@ export const AuthProvider = ({ children }) => {
     };
 
 
-    const hasPermission = (permission) => {
-        if (!permission) return true;
-        if (user?.is_superuser) return true;
-        
-        const userPerms = user?.permissions || [];
-        
-        // Try direct match (e.g. 'accounts.delete_address')
-        if (userPerms.includes(permission)) return true;
-        
-        // Try partial match if permission has a dot (e.g. match 'delete_address' against 'accounts.delete_address')
-        if (permission.includes('.')) {
-            const codename = permission.split('.')[1];
-            if (userPerms.some(p => p.endsWith(codename))) return true;
-        }
-        
-        return false;
-    };
+    const hasPermission = (permission) => userHasPermission(user, permission);
 
     return (
         <AuthContext.Provider value={{ 

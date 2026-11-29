@@ -94,6 +94,50 @@ class OrderEmailRetryTests(TestCase):
         mock_send.assert_called_once()
 
 
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+@patch('orders.sslcommerz.SSLCommerzClient.initiate_payment',
+       return_value={'success': True, 'payment_url': 'https://sandbox.example/pay'})
+class InitiatePaymentAccessTests(TestCase):
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.api = APIClient()
+        self.owner = User.objects.create_user(username='owner', password='pw', email='owner@example.com')
+        self.stranger = User.objects.create_user(username='stranger', password='pw', email='x@example.com')
+        payment = PaymentInfo.objects.create(payment_method='sslcommerz', transaction_id='ORD1-OLD00001')
+        self.customer_order = Order.objects.create(
+            customer=self.owner.customer, payment_info=payment, total_amount=Decimal('100.00'))
+        guest_payment = PaymentInfo.objects.create(payment_method='sslcommerz', transaction_id='ORD2-GUEST001')
+        self.guest_order = Order.objects.create(
+            email='guest@example.com', payment_info=guest_payment, total_amount=Decimal('50.00'))
+
+    def _pay(self, order, user=None, **body):
+        self.api.force_authenticate(user)
+        return self.api.post(f'/orders/{order.id}/initiate-payment/', body, format='json')
+
+    def test_owner_can_pay(self, mock_init):
+        self.assertEqual(self._pay(self.customer_order, self.owner).status_code, 200)
+
+    def test_anonymous_and_strangers_cannot_pay_customer_order(self, mock_init):
+        self.assertEqual(self._pay(self.customer_order).status_code, 404)
+        self.assertEqual(self._pay(self.customer_order, self.stranger).status_code, 404)
+        # Knowing the transaction id is not enough for an order with an account
+        self.assertEqual(self._pay(self.customer_order, tran_id='ORD1-OLD00001').status_code, 404)
+        mock_init.assert_not_called()
+
+    def test_guest_needs_matching_tran_id(self, mock_init):
+        self.assertEqual(self._pay(self.guest_order).status_code, 404)
+        self.assertEqual(self._pay(self.guest_order, tran_id='ORD2-WRONG000').status_code, 404)
+        self.assertEqual(self._pay(self.guest_order, tran_id='ORD2-GUEST001').status_code, 200)
+
+    def test_staff_can_start_payment(self, mock_init):
+        staff = User.objects.create_user(username='clerk', password='pw', is_staff=True)
+        self.assertEqual(self._pay(self.guest_order, staff).status_code, 200)
+
+    def test_missing_order_looks_the_same(self, mock_init):
+        self.api.force_authenticate(None)
+        self.assertEqual(self.api.post('/orders/99999/initiate-payment/', {}, format='json').status_code, 404)
+
+
 class InvoiceWebsiteTests(TestCase):
     def test_display_website(self):
         cases = {

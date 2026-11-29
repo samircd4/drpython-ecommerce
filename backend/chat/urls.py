@@ -4,10 +4,12 @@ from .views import (
     MessageListAPIView, 
     CustomerChatView, 
     MarkAsReadAPIView,
-    ChatMessageUploadView
+    ChatMessageUploadView,
+    ChatUnreadCountAPIView,
 )
 
 urlpatterns = [
+    path('unread-count/', ChatUnreadCountAPIView.as_view(), name='chat-unread-count'),
     path('read/<int:pk>/', MarkAsReadAPIView.as_view(), name='mark-as-read'),
     path('init/', CustomerChatView.as_view(), name='customer-chat-init'),
     path('upload/', ChatMessageUploadView.as_view(), name='chat-upload'),

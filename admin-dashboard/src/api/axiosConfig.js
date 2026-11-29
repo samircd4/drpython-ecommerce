@@ -1,6 +1,10 @@
 import axios from 'axios';
+import { appConfig } from '../config/appConfig';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://sarker.shop';
+const BASE_URL = appConfig.apiBaseUrl;
+
+// AuthProvider listens for this and clears the session, which shows the login page
+export const SESSION_EXPIRED_EVENT = 'auth:session-expired';
 
 const api = axios.create({
     baseURL: BASE_URL,
@@ -18,28 +22,44 @@ api.interceptors.request.use(
     (error) => Promise.reject(error)
 );
 
+// One refresh at a time: parallel 401s (dashboard polls, page loads) wait for the same request
+let refreshPromise = null;
+
+const refreshAccessToken = () => {
+    if (!refreshPromise) {
+        const refreshToken = localStorage.getItem('refresh_token');
+        refreshPromise = (refreshToken
+            ? axios.post(`${BASE_URL}/auth/refresh/`, { refresh: refreshToken })
+            : Promise.reject(new Error('No refresh token'))
+        )
+            .then((response) => {
+                const newToken = response.data.access;
+                localStorage.setItem('access_token', newToken);
+                if (response.data.refresh) localStorage.setItem('refresh_token', response.data.refresh);
+                return newToken;
+            })
+            .finally(() => { refreshPromise = null; });
+    }
+    return refreshPromise;
+};
+
 // Interceptor to handle token refresh on 401
 api.interceptors.response.use(
     (response) => response,
     async (error) => {
         const originalRequest = error.config;
-        if (error.response && error.response.status === 401 && !originalRequest._retry) {
+        const isAuthCall = originalRequest?.url?.includes('/auth/login') || originalRequest?.url?.includes('/auth/google');
+        if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthCall) {
             originalRequest._retry = true;
             try {
-                const refreshToken = localStorage.getItem('refresh_token');
-                const response = await axios.post(`${BASE_URL}/auth/refresh/`, {
-                    refresh: refreshToken
-                });
-                const newToken = response.data.access;
-                localStorage.setItem('access_token', newToken);
+                const newToken = await refreshAccessToken();
                 originalRequest.headers.Authorization = `Bearer ${newToken}`;
                 return api(originalRequest);
-            } catch (err) {
-                // If refresh fails, log out
+            } catch {
+                // Refresh token expired or revoked: end the session so the login page shows
                 localStorage.removeItem('access_token');
                 localStorage.removeItem('refresh_token');
-                // Instead of hard redirect, let the AuthProvider handle the null user state
-                // window.location.href = '/login';
+                window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
             }
         }
         return Promise.reject(error);
