@@ -12,6 +12,7 @@
 | [DESIGN_GUIDE.md](DESIGN_GUIDE.md) | Frontend developers | Admin dashboard visual system and UI patterns |
 | [CODING_STANDARDS.md](CODING_STANDARDS.md) | Developers | Conventions and step-by-step recipes |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | DevOps | Environments, variables, release checklist |
+| [DEPLOY_GUIDE.md](DEPLOY_GUIDE.md) | DevOps | Step-by-step release with the storefront submodule, rollback, troubleshooting |
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Developers | Tech debt, security gaps |
 | [ROADMAP.md](ROADMAP.md) | Product, developers | Planned and suggested work |
 

@@ -45,7 +45,7 @@ The full annotated list is in [../.env.example](../.env.example).
 
 ## 4. Release checklist (updating a deployment)
 - [ ] Back up the database: `docker exec -t ${CLIENT_NAME}_db pg_dumpall -c -U ${POSTGRES_USER} > backup_$(date +%Y%m%d_%H%M).sql`
-- [ ] `git pull origin master` and `git submodule update --remote --merge`
+- [ ] `git pull origin master` and `git submodule update --init --recursive` (not `--remote`, which ignores the pointer). Step by step: [DEPLOY_GUIDE.md](DEPLOY_GUIDE.md)
 - [ ] Read new migrations and check `.env.example` for new variables
 - [ ] `docker compose up -d --build`
 - [ ] `docker compose ps` shows everything running. `docker compose logs --tail=100 backend_api` shows no errors.
