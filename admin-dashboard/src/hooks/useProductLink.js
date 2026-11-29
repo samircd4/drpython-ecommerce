@@ -1,4 +1,5 @@
 import toast from 'react-hot-toast';
+import { storefrontProductUrl } from '../config/appConfig';
 
 const useProductLink = () => {
     const copyToClipboard = (slug, name) => {
@@ -6,8 +7,7 @@ const useProductLink = () => {
             toast.error('Product link not available (no slug found)');
             return;
         }
-        const baseUrl = import.meta.env.VITE_FRONTEND_URL || 'https://sarker.shop';
-        const url = `${baseUrl}/products/${slug}`;
+        const url = storefrontProductUrl(slug);
         navigator.clipboard.writeText(url)
             .then(() => {
                 toast.success(`Link for "${name || 'Product'}" copied to clipboard!`, {

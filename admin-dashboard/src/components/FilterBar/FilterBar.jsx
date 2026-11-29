@@ -11,10 +11,6 @@ const RatingStars = ({ count = 0 }) => {
     return <div className="flex items-center space-x-0.5">{stars}</div>;
 };
 
-const exportProductData = () => {
-    window.open("http://localhost:8000/api/export/products/", "_blank");
-}
-
 const FilterBar = ({
     rating = 0,
     onRatingChange = () => { },

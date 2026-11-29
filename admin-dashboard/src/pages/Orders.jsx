@@ -38,12 +38,35 @@ const PaymentBadge = ({ ps }) => {
     );
 };
 
+const PAGE_SIZE = 20; // Backend PageNumberPagination size
+
+// Table column → API ordering field
+const ORDERING_FIELDS = {
+    id: 'id',
+    client: 'full_name',
+    amount: 'total_amount',
+    payment: 'payment_info__payment_method',
+    paymentStatus: 'payment_info__is_paid',
+    status: 'order_status__sort_order',
+    date: 'created_at',
+    created_at: 'created_at',
+};
+
+// Payment filter label → stored payment_method values (free text, matched case-insensitively)
+const PAYMENT_METHOD_FILTERS = {
+    'Cash on delivery': 'cod,cash on delivery',
+    'Online (SSLCommerz)': 'sslcommerz',
+    'Bkash': 'bkash',
+    'Nagad': 'nagad',
+    'Rocket': 'rocket',
+};
+
 const Orders = () => {
     const [orders, setOrders] = React.useState([]);
     const [loading, setLoading] = React.useState(true);
     const [totalCount, setTotalCount] = React.useState(0);
-    const [showBy, setShowBy] = React.useState(12);
     const [searchQuery, setSearchQuery] = React.useState('');
+    const [debouncedSearch, setDebouncedSearch] = React.useState('');
     const [page, setPage] = React.useState(1);
 
     const [sortColumn, setSortColumn] = React.useState('created_at');
@@ -76,17 +99,25 @@ const Orders = () => {
         const query = searchParams.get('search');
         if (query) {
             setSearchQuery(query);
+            setDebouncedSearch(query.trim());
             setPage(1);
         }
     }, [searchParams]);
 
-    // Auto-open modal when searching for a specific ID
+    React.useEffect(() => {
+        const t = setTimeout(() => setDebouncedSearch(searchQuery.trim()), 300);
+        return () => clearTimeout(t);
+    }, [searchQuery]);
+
+    // Auto-open the order when arriving from a notification link (/orders?search=<id>)
     React.useEffect(() => {
         const query = searchParams.get('search');
-        if (query && orders.length === 1 && String(orders[0].id) === query) {
-            openOrderModal(orders[0], 'view');
+        const match = query && orders.find(o => String(o.id) === query.replace(/^#/, ''));
+        if (match) {
+            openOrderModal(match, 'view');
+            setSearchParams({}, { replace: true }); // open once, not on every refresh
         }
-    }, [orders, searchParams, openOrderModal]);
+    }, [orders, searchParams, setSearchParams, openOrderModal]);
 
     const handleDownloadInvoice = async (orderId) => {
         try {
@@ -107,11 +138,18 @@ const Orders = () => {
         }
     };
 
+    // Search, filters and sorting run on the server, so they cover every order, not just this page
     const fetchOrders = async () => {
         setLoading(true);
         try {
-            const params = { page };
+            const params = {
+                page,
+                ordering: `${sortDirection === 'desc' ? '-' : ''}${ORDERING_FIELDS[sortColumn] || 'created_at'}`,
+            };
             if (statusFilter !== 'Status') params.order_status__status_code = statusFilter;
+            if (debouncedSearch) params.search = debouncedSearch;
+            if (PAYMENT_METHOD_FILTERS[paymentFilter]) params.payment_method = PAYMENT_METHOD_FILTERS[paymentFilter];
+            if (paymentStatusFilter !== 'Payment Status') params.payment_info__is_paid = paymentStatusFilter === 'Paid';
             const response = await api.get(`/orders/`, { params });
             const orderData = Array.isArray(response.data.results) ? response.data.results : [];
             setOrders(orderData);
@@ -132,7 +170,8 @@ const Orders = () => {
         const handleRefresh = () => fetchOrders();
         window.addEventListener('refreshData', handleRefresh);
         return () => window.removeEventListener('refreshData', handleRefresh);
-    }, [page, statusFilter]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [page, statusFilter, debouncedSearch, paymentFilter, paymentStatusFilter, sortColumn, sortDirection]);
 
     const handleOpenModal = (order, mode) => {
         openOrderModal(order, mode);
@@ -160,31 +199,15 @@ const Orders = () => {
     };
 
     const handleSort = (column) => {
+        if (!ORDERING_FIELDS[column]) return; // e.g. "Product" can't be sorted server-side
         const direction = sortColumn === column && sortDirection === 'asc' ? 'desc' : 'asc';
         setSortColumn(column);
         setSortDirection(direction);
-        const sorted = [...orders].sort((a, b) => {
-            let valA = a[column];
-            let valB = b[column];
-            if (column === 'amount') { valA = parseFloat(valA); valB = parseFloat(valB); }
-            return direction === 'asc' ? (valA > valB ? 1 : -1) : (valA < valB ? 1 : -1);
-        });
-        setOrders(sorted);
+        setPage(1);
     };
 
-    const filtered = React.useMemo(() => {
-        return orders.filter(o => {
-            const matchesSearch = String(o.id).includes(searchQuery) || (o.full_name || '').toLowerCase().includes(searchQuery.toLowerCase());
-            const pMethod = o.payment?.payment_method || 'Unknown';
-            const matchesPayment = paymentFilter === 'Payment' || pMethod === paymentFilter;
-            const pStatus = o.payment?.is_paid ? 'Paid' : 'Unpaid';
-            const matchesPaymentStatus = paymentStatusFilter === 'Payment Status' || pStatus === paymentStatusFilter;
-            return matchesSearch && matchesPayment && matchesPaymentStatus;
-        });
-    }, [orders, searchQuery, paymentFilter, paymentStatusFilter]);
-
-    const totalPages = Math.ceil(totalCount / showBy) || 1;
-    const visible = filtered;
+    const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+    const visible = orders;
 
     return (
         <div className="p-0 sm:p-6 min-h-screen">
@@ -200,12 +223,12 @@ const Orders = () => {
 
             <div className="my-6">
                 <div className="flex flex-wrap gap-4 bg-[#071229] p-4 rounded-xl border border-slate-800 shadow-sm items-center">
-                    <select value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)} className="bg-[#0b1a2a] text-slate-200 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none min-w-[120px] cursor-pointer font-sans">
+                    <select value={paymentFilter} onChange={(e) => { setPaymentFilter(e.target.value); setPage(1); }} className="bg-[#0b1a2a] text-slate-200 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none min-w-[120px] cursor-pointer font-sans">
                         <option>Payment</option>
-                        {['Bkash', 'Nagad', 'Rocket', 'Cash on delivery'].map(m => <option key={m} value={m}>{m}</option>)}
+                        {Object.keys(PAYMENT_METHOD_FILTERS).map(m => <option key={m} value={m}>{m}</option>)}
                     </select>
 
-                    <select value={paymentStatusFilter} onChange={(e) => setPaymentStatusFilter(e.target.value)} className="bg-[#0b1a2a] text-slate-200 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none min-w-[140px] cursor-pointer font-sans">
+                    <select value={paymentStatusFilter} onChange={(e) => { setPaymentStatusFilter(e.target.value); setPage(1); }} className="bg-[#0b1a2a] text-slate-200 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none min-w-[140px] cursor-pointer font-sans">
                         <option>Payment Status</option>
                         {['Paid', 'Unpaid'].map(s => <option key={s} value={s}>{s}</option>)}
                     </select>
@@ -219,20 +242,9 @@ const Orders = () => {
                         <input
                             value={searchQuery}
                             onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-                            placeholder="Search orders..."
+                            placeholder="Search by order #, name, phone or email..."
                             className="w-full bg-[#0b1a2a] text-slate-200 border border-slate-700 rounded-lg px-4 py-2 focus:outline-none focus:border-blue-500 transition-colors text-sm"
                         />
-                    </div>
-
-                    <div className="flex items-center gap-2 text-slate-400 text-sm ml-auto">
-                        <span>Show:</span>
-                        <select
-                            value={showBy}
-                            onChange={(e) => { setShowBy(Number(e.target.value)); setPage(1); }}
-                            className="bg-[#0b1a2a] text-slate-200 border border-slate-700 rounded-lg px-2 py-1.5 focus:outline-none"
-                        >
-                            {[12, 24, 48].map(n => <option key={n} value={n}>{n}</option>)}
-                        </select>
                     </div>
                 </div>
             </div>

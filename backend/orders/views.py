@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 from decimal import Decimal
+from django.db.models import Q
 
 from .models import Order, Cart, Checkout, CartItem, OrderStatus, Coupon, PaymentInfo
 from .serializers import OrderSerializer, CartSerializer, CheckoutSerializer, CartItemSerializer, CouponSerializer, PaymentInfoSerializer
@@ -25,7 +26,10 @@ class OrderViewSet(viewsets.ModelViewSet):
     serializer_class = OrderSerializer
     filter_backends = [DjangoFilterBackend, filters.OrderingFilter]
     filterset_fields = ['order_status__status_code', 'payment_info__is_paid']
-    ordering_fields = ['created_at', 'total_amount']
+    ordering_fields = [
+        'id', 'created_at', 'total_amount', 'full_name',
+        'order_status__sort_order', 'payment_info__is_paid', 'payment_info__payment_method',
+    ]
 
     # --------------------
     # Permissions
@@ -46,7 +50,7 @@ class OrderViewSet(viewsets.ModelViewSet):
             return Order.objects.none()
 
         if self.request.user.is_staff:
-            return Order.objects.all()
+            return self._staff_filters(Order.objects.all())
 
         if hasattr(self.request.user, 'customer'):
             return Order.objects.filter(customer=self.request.user.customer)
@@ -90,11 +94,20 @@ class OrderViewSet(viewsets.ModelViewSet):
     # --------------------
     # Initiate Payment (for unpaid / retry orders)
     # --------------------
-    @action(detail=True, methods=['post'], url_path='initiate-payment', permission_classes=[permissions.AllowAny], authentication_classes=[])
+    @extend_schema(
+        summary="Start or retry an online payment",
+        request={'application/json': {'type': 'object', 'properties': {'tran_id': {'type': 'string'}}}},
+        description=(
+            "An order that belongs to a customer can only be paid by that customer (logged in) or staff. "
+            "A guest order needs `tran_id`: the transaction id of its last payment attempt, which "
+            "SSLCommerz returns to the fail and cancel pages."
+        ),
+    )
+    @action(detail=True, methods=['post'], url_path='initiate-payment', permission_classes=[permissions.AllowAny])
     def initiate_payment(self, request, pk=None):
-        try:
-            order = Order.objects.get(pk=pk)
-        except Order.DoesNotExist:
+        order = Order.objects.select_related('customer', 'payment_info').filter(pk=pk).first()
+        if order is None or not self._may_pay(request, order):
+            # Same answer for "missing" and "not yours", so order ids can't be probed
             return Response({"detail": "Order not found."}, status=status.HTTP_404_NOT_FOUND)
 
         if order.payment_info and order.payment_info.is_paid:
@@ -106,6 +119,45 @@ class OrderViewSet(viewsets.ModelViewSet):
         if res.get('success'):
             return Response(res, status=status.HTTP_200_OK)
         return Response({"detail": res.get('message', 'Failed to initiate payment.')}, status=status.HTTP_400_BAD_REQUEST)
+
+    def _staff_filters(self, queryset):
+        """
+        Admin list filters across all orders (not just the current page):
+        `?search=` a short number (under 6 digits) is an order id, matched exactly; anything
+        else matches part of the name, phone or email;
+        `?payment_method=a,b` case-insensitive match on any of the listed methods.
+        """
+        params = self.request.query_params
+        search = (params.get('search') or '').strip().lstrip('#')
+        if search:
+            if search.isdigit() and len(search) < 6:
+                queryset = queryset.filter(pk=int(search))
+            else:
+                text = Q(full_name__icontains=search) | Q(phone__icontains=search) | Q(email__icontains=search)
+                if search.isdigit():
+                    text |= Q(pk=int(search))
+                queryset = queryset.filter(text)
+
+        methods = [m.strip() for m in (params.get('payment_method') or '').split(',') if m.strip()]
+        if methods:
+            method_q = Q()
+            for method in methods:
+                method_q |= Q(payment_info__payment_method__iexact=method)
+            queryset = queryset.filter(method_q)
+        return queryset
+
+    @staticmethod
+    def _may_pay(request, order):
+        user = request.user
+        if user.is_authenticated and user.is_staff:
+            return True
+        if order.customer_id:
+            return user.is_authenticated and order.customer.user_id == user.id
+        # Guest order: prove you started the last payment attempt
+        tran_id = str(request.data.get('tran_id') or '').strip()
+        stored = order.payment_info.transaction_id if order.payment_info else None
+        return bool(tran_id) and tran_id == stored
+
     @extend_schema(
         summary="Create Order",
         description="""

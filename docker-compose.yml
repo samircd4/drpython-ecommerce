@@ -133,6 +133,9 @@ services:
       - VITE_API_BASE_URL=${VITE_API_URL}
       - VITE_WS_URL=${VITE_WS_URL}
       - VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      # Storefront links ("view on store", "copy product link")
+      - VITE_FRONTEND_URL=${FRONTEND_URL}
+      - VITE_STOREFRONT_PRODUCT_PATH=${VITE_STOREFRONT_PRODUCT_PATH:-/product}
       - CHOKIDAR_USEPOLLING=true
       - WATCHPACK_POLLING=true
     command: sh -c "npm install && npm run dev -- --host --port 5174"
@@ -172,6 +175,9 @@ services:
         - VITE_API_BASE_URL=${VITE_API_URL}
         - VITE_WS_URL=${VITE_WS_URL}
         - VITE_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+        # Storefront links ("view on store", "copy product link")
+        - VITE_FRONTEND_URL=${FRONTEND_URL}
+        - VITE_STOREFRONT_PRODUCT_PATH=${VITE_STOREFRONT_PRODUCT_PATH:-/product}
     container_name: ${CLIENT_NAME}_admin
     restart: ${RESTART_POLICY}
     ports:

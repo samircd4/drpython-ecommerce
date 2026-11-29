@@ -80,7 +80,7 @@ const menuItems = [
     },
     { id: "reviews", icon: Star, label: "Reviews", permission: "reviews.view_review" },
     { id: "inventory", icon: Package, label: "Inventory", permission: "products.change_product" },
-    { id: "payments", icon: CreditCard, label: "Payments", permission: "orders.view_payment" },
+    { id: "payments", icon: CreditCard, label: "Payments", permission: "orders.view_paymentinfo" },
     {
         id: "messages",
         icon: MessageSquare,
@@ -92,7 +92,8 @@ const menuItems = [
             { id: "contact-messages", label: "Contact Messages", icon: Mail }
         ]
     },
-    { id: "notifications", icon: Bell, label: "Notifications", permission: "auth.view_user" },
+    // Every staff member receives notifications, so every staff member can open the page
+    { id: "notifications", icon: Bell, label: "Notifications" },
     // { id: "export-import", icon: FileText, label: "Export/Import", badge: "New", permission: "products.export_import" },
     // { id: "dev-feedback", icon: Bug, label: "Dev Feedback", badge: "New" },
     { id: "web-config", icon: Globe, label: "Web Configuration", permission: "web.view_storeconfiguration" },
@@ -101,22 +102,16 @@ const menuItems = [
 
 const Sidebar = ({ collapsed, mobileOpen = false, onToggle, currentPage, onPageChange }) => {
     const navigate = useNavigate();
-    const { user } = useAuth();
+    // Same check as the routes (ProtectedRoute), so a visible link never bounces
+    const { user, hasPermission } = useAuth();
     const { stats } = useStats();
     const { unreadCount: notificationsCount } = useNotification();
     const summary = stats?.summary || [];
-    
+
     const counts = {
         products: summary.find(s => s.title === "Total Products")?.value || 0,
         customers: summary.find(s => s.title === "Total Customers")?.value || 0,
         orders: summary.find(s => s.title === "Total Orders")?.value || 0
-    };
-    
-    // Helper to check permissions
-    const hasPermission = (permission) => {
-        if (!permission) return true;
-        if (user?.is_superuser) return true;
-        return user?.permissions?.includes(permission);
     };
 
     // Filter menu items based on permissions and update dynamic counts

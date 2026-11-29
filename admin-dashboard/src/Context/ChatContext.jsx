@@ -11,10 +11,9 @@ export const ChatProvider = ({ children }) => {
     const fetchUnreadCount = useCallback(async () => {
         if (!user) return;
         try {
-            const response = await api.get('/chats/');
-            const chats = Array.isArray(response.data) ? response.data : (response.data?.results || []);
-            const total = chats.reduce((acc, chat) => acc + (chat.unread_count || 0), 0);
-            setUnreadCount(total);
+            // Total across every conversation (summing /chats/ only covered its first page)
+            const response = await api.get('/chats/unread-count/');
+            setUnreadCount(response.data?.unread_count || 0);
         } catch (err) {
             console.error("ChatContext: Failed to fetch unread count", err);
         }

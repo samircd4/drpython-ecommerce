@@ -23,7 +23,7 @@ const Users = () => {
                 params: {
                     page: pageProp,
                     search: searchProp,
-                    limit: limitProp
+                    page_size: limitProp
                 }
             });
             

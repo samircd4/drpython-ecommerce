@@ -3,9 +3,9 @@
 These are suggestions derived from the codebase state on 2026-11-03. Reorder them as business priorities change. IDs in brackets refer to [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## Now: hardening (security and correctness)
-- [ ] Remove tracked secrets and cookies from git and rotate them [S1]
-- [ ] Production-safe settings defaults: `SECRET_KEY`, `DEBUG`, CORS, `ALLOWED_HOSTS` [S2–S4]
-- [ ] Protect `initiate-payment` with an ownership check [S6]
+- [ ] Remove tracked secrets and cookies from git and rotate them [S1] (file untracked 2026-11-30; rotation and history clean-up still to do)
+- [x] Production-safe settings defaults: `SECRET_KEY`, `DEBUG`, CORS, `ALLOWED_HOSTS` [S2–S4]
+- [x] Protect `initiate-payment` with an ownership check [S6]
 - [ ] Fix or replace the CI workflow to match the unified `docker-compose.yml` and per-client deployment [I1]
 - [ ] Document `BREVO_API_KEY` [I2]
 - [ ] Add tests for payment callbacks (idempotency, validation failure) and order totals

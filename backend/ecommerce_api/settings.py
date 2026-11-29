@@ -14,8 +14,11 @@ from celery.schedules import crontab
 from corsheaders.defaults import default_headers
 import dj_database_url
 from datetime import timedelta
+from django.core.exceptions import ImproperlyConfigured
 from pathlib import Path
+from urllib.parse import urlparse
 import os
+import re
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -30,20 +33,26 @@ load_dotenv(BASE_DIR.parent / '.env', override=False)         # root .env  (mono
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv(
-    'SECRET_KEY', 'django-insecure-16m5sa@!uf8bl7l91hd_ynkgn$qqij-ar5%-j^i%bp32#7j#=k')
-
-# SECURITY WARNING: don't run with debug turned on in production!
-
-
 def _bool(val, default):
     if val is None:
         return default
     return str(val).lower() in ['true', '1', 'yes', 't', 'y']
 
 
-DEBUG = _bool(os.getenv('DEBUG'), True)
+def _csv(name):
+    return [v.strip() for v in os.getenv(name, '').split(',') if v.strip()]
+
+
+# SECURITY WARNING: don't run with debug turned on in production!
+# Off unless .env turns it on, so a missing value never exposes debug pages.
+DEBUG = _bool(os.getenv('DEBUG'), False)
+
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = (os.getenv('SECRET_KEY') or '').strip()
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('SECRET_KEY must be set in .env when DEBUG is off.')
+    SECRET_KEY = 'django-insecure-local-development-only'
 
 # =========================
 # Cloudflare / Proxy Fix
@@ -123,7 +132,7 @@ REST_FRAMEWORK = {
 
     # 3. Pagination (Crucial for performance)
     # Instead of loading 5,000 products at once, it sends 20 per page.
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'DEFAULT_PAGINATION_CLASS': 'api.pagination.StandardPagination',  # ?page_size= up to 100
     'PAGE_SIZE': 20,
 
     # 4. Filtering
@@ -230,34 +239,39 @@ AUTH_PASSWORD_VALIDATORS = [
 # =========================
 # ALLOWED HOSTS
 # =========================
-_allowed_hosts = os.getenv(
-    'ALLOWED_HOSTS', 'sarker.shop,www.sarker.shop,dev.sarker.shop,localhost,127.0.0.1,backend,*')
-ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts.split(',')]
+ALLOWED_HOSTS = _csv('ALLOWED_HOSTS')
+if not ALLOWED_HOSTS:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            'ALLOWED_HOSTS must be set in .env when DEBUG is off (e.g. shop.com,api.shop.com).')
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'backend', 'backend_api']
 if '*' in ALLOWED_HOSTS:
     ALLOWED_HOSTS = ['*']
 
 # =========================
 # CORS (Frontend Access)
 # =========================
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "http://127.0.0.1:5173",
-    "http://127.0.0.1:5174",
-    "http://localhost",
-    "http://127.0.0.1",
-    "https://sarker.shop",
-    "https://www.sarker.shop",
-    "https://dev.sarker.shop",
-    "https://admin.sarker.shop",
-    "https://dev-admin.sarker.shop",
-    "https://live.sarker.shop",
-]
+# Allowed browser origins: CORS_ALLOWED_ORIGINS from .env, plus FRONTEND_URL, ADMIN_URL and
+# CSRF_TRUSTED_ORIGINS, plus any https subdomain of FRONTEND_URL's domain (admin., api., www.)
+# so the client's own admin keeps working without extra settings.
+# Never "allow all" with credentials outside DEBUG: that reflects any site's Origin.
+CORS_ALLOWED_ORIGINS = sorted({
+    o.rstrip('/') for o in (
+        _csv('CORS_ALLOWED_ORIGINS') + _csv('CSRF_TRUSTED_ORIGINS')
+        + [os.getenv('FRONTEND_URL', ''), os.getenv('ADMIN_URL', '')]
+    ) if o.startswith(('http://', 'https://'))
+})
 
-# When True, all origins are allowed. Since we use credentials,
-# django-cors-headers will reflect the requester's Origin.
-CORS_ALLOW_ALL_ORIGINS = True
-CORS_ORIGIN_ALLOW_ALL = True  # Legacy support
+_frontend_host = (urlparse(os.getenv('FRONTEND_URL', '')).hostname or '').removeprefix('www.')
+CORS_ALLOWED_ORIGIN_REGEXES = (
+    [rf'^https://([a-z0-9-]+\.)*{re.escape(_frontend_host)}$']
+    if _frontend_host and _frontend_host not in ('localhost', '127.0.0.1') else []
+)
+
+if DEBUG:
+    CORS_ALLOWED_ORIGIN_REGEXES.append(r'^https?://(localhost|127\.0\.0\.1)(:\d+)?$')
+
+CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
 CORS_PREFLIGHT_MAX_AGE = 86400
 
@@ -270,9 +284,7 @@ CORS_ALLOW_HEADERS = list(default_headers) + [
 # =========================
 # CSRF (Admin / Cookies)
 # =========================
-_csrf_origins = os.getenv(
-    'CSRF_TRUSTED_ORIGINS', 'https://sarker.shop,https://www.sarker.shop,https://dev.sarker.shop,https://live.sarker.shop')
-CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf_origins.split(',')]
+CSRF_TRUSTED_ORIGINS = _csv('CSRF_TRUSTED_ORIGINS')
 
 # Add local origins for development
 if DEBUG:

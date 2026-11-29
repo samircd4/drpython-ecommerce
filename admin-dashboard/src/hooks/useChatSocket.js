@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { appConfig } from '../config/appConfig';
 
 /**
  * Custom hook for managing Chat WebSockets
@@ -23,7 +24,7 @@ const useChatSocket = (token, onMessage) => {
 
         isUnmountedRef.current = false;
 
-        const BASE_WS = (import.meta.env.VITE_WS_URL || 'wss://sarker.shop').trim();
+        const BASE_WS = appConfig.wsUrl;
         const apiPath = '/ws/chat/';
 
         // Robust normalization

@@ -206,11 +206,11 @@ function AppContent() {
                                 <Route path="/orders" element={<ProtectedRoute requiredPermission="orders.view_order"><Orders /></ProtectedRoute>} />
                                 <Route path="/orders/add" element={<ProtectedRoute requiredPermission="orders.add_order"><AddOrder /></ProtectedRoute>} />
                                 <Route path="/customers" element={<ProtectedRoute requiredPermission="accounts.view_customer"><Customers /></ProtectedRoute>} />
-                                <Route path="/addresses" element={<ProtectedRoute requiredPermission="accounts.view_customer"><CustomerAddresses /></ProtectedRoute>} />
+                                <Route path="/addresses" element={<ProtectedRoute requiredPermission="accounts.view_address"><CustomerAddresses /></ProtectedRoute>} />
                                 <Route path="/customers/new" element={<ProtectedRoute requiredPermission="accounts.add_customer"><CustomerAdd /></ProtectedRoute>} />
                                 <Route path="/inventory" element={<ProtectedRoute requiredPermission="products.change_product"><Inventory /></ProtectedRoute>} />
-                                <Route path="/payments" element={<ProtectedRoute requiredPermission="orders.view_payment"><Payments /></ProtectedRoute>} />
-                                <Route path="/payments/new" element={<ProtectedRoute requiredPermission="orders.add_payment"><PaymentAdd /></ProtectedRoute>} />
+                                <Route path="/payments" element={<ProtectedRoute requiredPermission="orders.view_paymentinfo"><Payments /></ProtectedRoute>} />
+                                <Route path="/payments/new" element={<ProtectedRoute requiredPermission="orders.add_paymentinfo"><PaymentAdd /></ProtectedRoute>} />
                                 
                                 <Route path="/messages" element={<Navigate to="/chats" replace />} />
                                 <Route path="/chats" element={<ProtectedRoute requiredPermission="accounts.view_customer"><Messages /></ProtectedRoute>} />
@@ -222,7 +222,7 @@ function AppContent() {
                                 <Route path="/coupons" element={<ProtectedRoute requiredPermission="orders.view_coupon"><Coupons /></ProtectedRoute>} />
                                 <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
                                 <Route path="/web-config" element={<ProtectedRoute requiredPermission="web.view_storeconfiguration"><WebConfiguration /></ProtectedRoute>} />
-                                <Route path="/notifications" element={<ProtectedRoute requiredPermission="auth.view_user"><Notifications /></ProtectedRoute>} />
+                                <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
 
                                 {/* Customer Detailed Views */}
                                 <Route path="/customers/view/:id" element={<ProtectedRoute requiredPermission="accounts.view_customer"><CustomerView /></ProtectedRoute>} />

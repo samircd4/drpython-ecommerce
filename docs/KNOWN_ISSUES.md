@@ -8,12 +8,12 @@ Severity: 🔴 high · 🟠 medium · 🟡 low
 
 | # | Sev | Issue | Where | Suggested fix |
 |---|---|---|---|---|
-| S1 | 🔴 | `.env.gurudeb` is **tracked in git** and may contain live credentials. `backend/youtube_cookies.txt` (removed with Live TV) is still in git history. | repo root | Rotate any secrets they contain. `git rm --cached .env.gurudeb`. Add it to `.gitignore`. Consider history rewriting. |
-| S2 | 🔴 | `SECRET_KEY` falls back to a hardcoded insecure value, and `DEBUG` defaults to `True` when unset. | `backend/ecommerce_api/settings.py` | Fail fast when `SECRET_KEY` is missing and `DEBUG` is false. Default `DEBUG` to `False`. |
-| S3 | 🟠 | `CORS_ALLOW_ALL_ORIGINS = True` together with `CORS_ALLOW_CREDENTIALS = True`, so every origin is reflected with credentials. The `CORS_ALLOWED_ORIGINS` list is ignored. | settings | Build allowed origins from env (`FRONTEND_URL`, admin URL) and set `CORS_ALLOW_ALL_ORIGINS` only when `DEBUG`. |
-| S4 | 🟠 | `ALLOWED_HOSTS` default includes `*`. | settings | Require it from env in production. |
+| S1 | 🟠 | **Partly fixed (2026-11-30):** `.env.gurudeb` is no longer tracked and `.env.*` is ignored. Its old values (`SECRET_KEY`, `POSTGRES_PASSWORD`, `GOOGLE_SECRET`) are **still in git history** and must be rotated. `backend/youtube_cookies.txt` is also still in history. | repo root | Rotate the secrets. Consider rewriting history (e.g. `git filter-repo`) once everyone has re-cloned. |
+| ~~S2~~ | ✅ | Fixed 2026-11-30: `DEBUG` defaults to `False`; the backend refuses to start without `SECRET_KEY` when `DEBUG` is off. | `backend/ecommerce_api/settings.py` | — |
+| ~~S3~~ | ✅ | Fixed 2026-11-30: CORS no longer allows all origins. Allowed: `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`, `FRONTEND_URL`, `ADMIN_URL`, and https subdomains of `FRONTEND_URL`'s domain. Localhost only when `DEBUG`. | settings | — |
+| ~~S4~~ | ✅ | Fixed 2026-11-30: `ALLOWED_HOSTS` is required when `DEBUG` is off (no default `*`). | settings | — |
 | S5 | 🟠 | Admin JWTs live in `localStorage` (XSS-exposed). Refresh tokens don't rotate and aren't blacklisted. | `admin-dashboard/src/api/axiosConfig.js`, `SIMPLE_JWT` | Consider rotation and blacklist. Keep a strict dependency policy. |
-| S6 | 🟡 | `orders/<id>/initiate-payment/` is AllowAny with sequential IDs, so anyone can start a payment session for any unpaid order. | `orders/views.py` | Require an ownership token (order UUID or guest token) or authentication. |
+| ~~S6~~ | ✅ | Fixed 2026-11-30: `initiate-payment` requires the order's owner (logged in) or staff; guest orders need the `tran_id` of their last attempt. | `orders/views.py` | — |
 | S7 | 🟡 | Chat WebSocket code still `print`s to logs (`chat/middleware.py` now uses `logging`). | `chat/consumers.py`, `asgi.py` | Use `logging` at DEBUG level. |
 
 ## Multi-client and branding
