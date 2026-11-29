@@ -1,10 +1,29 @@
+import ipaddress
+from urllib.parse import urlparse
+
 from playwright.sync_api import sync_playwright
 from django.template.loader import render_to_string
 
 
+def _display_website(frontend_url):
+    """Host for the invoice footer: 'shop.com' -> 'www.shop.com'. Hosts that already
+    start with www., have a port, or are localhost or an IP address are shown as-is."""
+    parsed = urlparse(frontend_url)
+    host = parsed.hostname or ''
+    if not host:
+        return ''
+    try:
+        ipaddress.ip_address(host)
+        is_ip = True
+    except ValueError:
+        is_ip = False
+    if parsed.port or is_ip or '.' not in host or host.startswith('www.'):
+        return parsed.netloc
+    return f'www.{host}'
+
+
 def generate_invoice_pdf(order):
     import os
-    from urllib.parse import urlparse
     from django.conf import settings
     from web.models import StoreConfiguration
 
@@ -13,7 +32,7 @@ def generate_invoice_pdf(order):
 
     # Branding comes from the client's Web Configuration, so every client gets its own invoice.
     store = StoreConfiguration.load()
-    website = urlparse(getattr(settings, 'FRONTEND_URL', '') or '').netloc
+    website = _display_website(getattr(settings, 'FRONTEND_URL', '') or '')
 
     context = {
         "order": order,

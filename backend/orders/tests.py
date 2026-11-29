@@ -306,7 +306,7 @@ class NewOrderNotificationTest(TestCase):
         self.order_viewer.user_permissions.add(Permission.objects.get(codename='view_order'))
         self.other_staff = User.objects.create_user(username='writer', password='password', email='writer@example.com', is_staff=True)
 
-    @patch('orders.serializers.send_order_placed_email_task')
+    @patch('orders.signals.send_order_placed_email_task')
     def test_new_order_notifies_permitted_staff_with_final_total(self, email_task):
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post('/orders/', {
@@ -353,6 +353,10 @@ class PaymentNotificationTest(TestCase):
         self.assertFalse(Notification.objects.filter(type='payment').exists())
 
     def test_failed_payment_notifies_customer(self):
-        self.client.get('/payment/sslcommerz/fail/', {'value_a': str(self.order.id)})
+        # Only a callback carrying the session's tran_id may notify (see test_side_effects)
+        self.payment.transaction_id = f'ORD{self.order.id}-ABCDEF12'
+        self.payment.save()
+        self.client.get('/payment/sslcommerz/fail/', {
+            'tran_id': self.payment.transaction_id, 'value_a': str(self.order.id)})
         notif = Notification.objects.get(type='payment', user=self.buyer)
         self.assertIn('failed', notif.title)

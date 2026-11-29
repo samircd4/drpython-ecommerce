@@ -18,18 +18,26 @@ def _load_order(order_id):
     )
 
 
+# The send helpers return True (sent), None (skipped, e.g. no recipient email) or
+# False (delivery failed). Only a delivery failure is worth retrying.
+
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
 def send_order_placed_email_task(self, order_id):
     order = _load_order(order_id)
-    if order and not send_order_placed_email(order):
+    if order and send_order_placed_email(order) is False:
         raise self.retry()
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
 def send_order_status_email_task(self, order_id):
     order = _load_order(order_id)
-    if order and not send_order_status_update_email(order):
+    if order and send_order_status_update_email(order) is False:
         raise self.retry()
+
+
+# Only orders delivered within this many days after the delay are asked, so history
+# from before the feature (or long-delivered orders) never gets a sudden request.
+REVIEW_REQUEST_WINDOW_DAYS = 7
 
 
 @shared_task
@@ -51,6 +59,7 @@ def send_review_requests_task():
     from .models import Order, OrderStatus
 
     cutoff = timezone.now() - timedelta(days=settings.REVIEW_REQUEST_DELAY_DAYS)
+    oldest = cutoff - timedelta(days=REVIEW_REQUEST_WINDOW_DAYS)
     orders = (
         Order.objects.select_related('order_status', 'customer__user')
         .prefetch_related('items__product')
@@ -59,13 +68,14 @@ def send_review_requests_task():
             review_requested_at__isnull=True,
             customer__user__isnull=False,
             updated_at__lte=cutoff,
+            updated_at__gte=oldest,
         )
     )
 
     sent = 0
     for order in orders.iterator(chunk_size=100):
         if order_has_unreviewed_items(order):
-            if not send_feedback_request_email(order):
+            if send_feedback_request_email(order) is False:
                 logger.warning('Review request email failed', extra={'order_id': order.id})
             notify(
                 order.customer.user_id,
@@ -85,7 +95,8 @@ def enqueue_after_commit(task, *args):
     """Queue a Celery task once the current transaction commits.
 
     If the broker is unreachable (e.g. running without Redis locally), run it inline
-    so the email is still sent.
+    once so the email is still sent. Inline runs never retry: eager retries would
+    run back-to-back inside the request.
     """
     def _send():
         try:
@@ -93,7 +104,8 @@ def enqueue_after_commit(task, *args):
         except Exception:
             logger.warning('Celery unavailable, running %s inline', task.name, exc_info=True)
             try:
-                task.apply(args=args)
+                # Starting at max_retries makes self.retry() give up instead of looping
+                task.apply(args=args, retries=getattr(task, 'max_retries', 0) or 0)
             except Exception:
                 logger.exception('Inline task %s failed', task.name)
 

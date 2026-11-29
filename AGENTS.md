@@ -146,5 +146,6 @@ admin-dashboard/src/
 | [docs/DESIGN_GUIDE.md](docs/DESIGN_GUIDE.md) | Admin UI tokens, components, patterns |
 | [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md) | Conventions and recipes |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Environments, env vars, release steps |
+| [docs/DEPLOY_GUIDE.md](docs/DEPLOY_GUIDE.md) | Step-by-step release with the storefront submodule, rollback, troubleshooting |
 | [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) | Tech debt and security gaps to be aware of |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Planned and suggested work |

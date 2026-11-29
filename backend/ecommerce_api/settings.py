@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+from celery.schedules import crontab
 from corsheaders.defaults import default_headers
 import dj_database_url
 from datetime import timedelta
@@ -443,14 +444,17 @@ CELERY_TIMEZONE = 'Asia/Dhaka'
 NOTIFICATION_RETENTION_DAYS = int(os.getenv('NOTIFICATION_RETENTION_DAYS', '90'))
 
 # Run by the embedded beat in the celery_worker container (see celery_entrypoint.sh)
+# Fixed clock times (crontab), not intervals: the beat schedule file lives in the
+# container's /tmp and is lost on every redeploy, which would keep pushing a 24h
+# interval back so it never ran.
 CELERY_BEAT_SCHEDULE = {
     'prune-old-notifications': {
         'task': 'web.tasks.prune_notifications_task',
-        'schedule': 60 * 60 * 24,
+        'schedule': crontab(hour=3, minute=30),
     },
     'send-review-requests': {
         'task': 'orders.tasks.send_review_requests_task',
-        'schedule': 60 * 60,
+        'schedule': crontab(minute=15),
     },
 }
 

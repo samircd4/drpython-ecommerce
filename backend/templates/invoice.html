@@ -345,7 +345,7 @@
 
       <!-- Footer -->
       <div class="footer">
-        {% if website %}Website: www.{{ website }}{% endif %}{% if website and store.facebook_url %} | {% endif %}{% if store.facebook_url %}Facebook: {{ store.facebook_url }}{% endif %}
+        {% if website %}Website: {{ website }}{% endif %}{% if website and store.facebook_url %} | {% endif %}{% if store.facebook_url %}Facebook: {{ store.facebook_url }}{% endif %}
         {% if store.contact_email %}<p>Email: {{ store.contact_email }}</p>{% endif %}
         {% if store.support_phone %}<p>WhatsApp: {{ store.support_phone }}</p>{% endif %}
       </div>

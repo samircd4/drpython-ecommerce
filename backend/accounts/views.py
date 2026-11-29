@@ -16,6 +16,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import PermissionDenied
 import os
 from rest_framework.filters import SearchFilter
 from django_filters.rest_framework import DjangoFilterBackend
@@ -562,6 +563,12 @@ class UserViewSet(viewsets.ModelViewSet):
     )
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
+
+    def perform_destroy(self, instance):
+        # Same rule as AdminUserSerializer.validate: superuser accounts are managed by superusers
+        if instance.is_superuser and not self.request.user.is_superuser:
+            raise PermissionDenied('Only a superuser can delete a superuser account.')
+        instance.delete()
 
 
 @extend_schema(tags=['Accounts'])

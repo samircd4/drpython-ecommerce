@@ -28,6 +28,20 @@ def review_created(sender, instance, created, **kwargs):
         )
         return
 
+    previous = getattr(instance, '_previous_status', None)
+
+    # Customer edited a published or hidden review: it is back in the queue, tell staff
+    if instance.status == Review.PENDING and previous in (Review.PUBLISHED, Review.HIDDEN):
+        notify_staff(
+            'reviews.view_review',
+            type='review',
+            title='Edited review awaiting approval',
+            message=f'{instance.customer.name or "A customer"} edited their review of {instance.product.name}.',
+            link='/reviews?status=pending',
+            data={'review_id': instance.id, 'product_id': instance.product_id, 'rating': instance.rating},
+        )
+        return
+
     # Just published: tell the customer their review is live
     if (instance.status == Review.PUBLISHED
             and getattr(instance, '_previous_status', None) != Review.PUBLISHED

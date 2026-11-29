@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { useAuth } from "../Context/AuthContext";
 import { 
     User, 
     Mail, 
@@ -21,6 +22,9 @@ import Breadcrumb from "../components/Layout/Breadcrumb";
 import toast from "react-hot-toast";
 
 const UserEdit = () => {
+    // Only superusers may grant superuser or edit a superuser (enforced by the API too)
+    const { user: currentUser } = useAuth();
+    const canManageSuperusers = !!currentUser?.is_superuser;
     const { id } = useParams();
     const navigate = useNavigate();
     const [loading, setLoading] = useState(true);
@@ -223,14 +227,16 @@ const UserEdit = () => {
                                         onChange={handleChange} 
                                         color="emerald"
                                     />
-                                    <StatusToggle 
-                                        label="Superuser Status" 
-                                        desc="Unrestricted root-level authority." 
-                                        name="is_superuser" 
-                                        checked={formData.is_superuser} 
-                                        onChange={handleChange} 
-                                        color="purple"
-                                    />
+                                    {canManageSuperusers && (
+                                        <StatusToggle
+                                            label="Superuser Status"
+                                            desc="Unrestricted root-level authority."
+                                            name="is_superuser"
+                                            checked={formData.is_superuser}
+                                            onChange={handleChange}
+                                            color="purple"
+                                        />
+                                    )}
                                 </div>
                             </section>
                         </div>

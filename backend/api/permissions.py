@@ -1,5 +1,13 @@
 from rest_framework import permissions
 
+
+class IsSuperUser(permissions.BasePermission):
+    """Superusers only (bulk data import and export)."""
+
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and request.user.is_superuser)
+
+
 class StaffHasActionPermission(permissions.BasePermission):
     """
     Granular permissions for staff members.
