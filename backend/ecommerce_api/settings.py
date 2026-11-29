@@ -448,7 +448,14 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'web.tasks.prune_notifications_task',
         'schedule': 60 * 60 * 24,
     },
+    'send-review-requests': {
+        'task': 'orders.tasks.send_review_requests_task',
+        'schedule': 60 * 60,
+    },
 }
+
+# Days after delivery before customers are asked to review their order
+REVIEW_REQUEST_DELAY_DAYS = int(os.getenv('REVIEW_REQUEST_DELAY_DAYS', '3'))
 
 # ========================
 # Real-time Configuration

@@ -9,16 +9,35 @@ from accounts.models import Customer
 
 
 class Review(models.Model):
+    PENDING = 'pending'
+    PUBLISHED = 'published'
+    HIDDEN = 'hidden'
+    STATUS_CHOICES = [
+        (PENDING, 'Pending'),
+        (PUBLISHED, 'Published'),
+        (HIDDEN, 'Hidden'),
+    ]
+
     product = models.ForeignKey(
         Product, on_delete=models.CASCADE, related_name='reviews')
     customer = models.ForeignKey(
         Customer, on_delete=models.CASCADE, related_name='product_reviews')
+    # The delivered purchase that makes this a verified review
+    order_item = models.ForeignKey(
+        'orders.OrderItem', on_delete=models.SET_NULL, null=True, blank=True, related_name='reviews')
 
     rating = models.PositiveIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(5)])
     comment = models.TextField(blank=True, null=True)
     image = models.ImageField(upload_to='reviews/', blank=True, null=True)
+    status = models.CharField(
+        max_length=20, choices=STATUS_CHOICES, default=PENDING, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def is_verified(self):
+        return self.order_item_id is not None
 
     class Meta:
         unique_together = ('product', 'customer')
@@ -86,7 +105,8 @@ class Question(models.Model):
 @receiver([post_save, post_delete], sender=Review)
 def update_product_rating(sender, instance, **kwargs):
     product = instance.product
-    aggregate_data = Review.objects.filter(product=product).aggregate(
+    # Only published reviews count toward the public rating
+    aggregate_data = Review.objects.filter(product=product, status=Review.PUBLISHED).aggregate(
         avg_rating=Avg('rating'),
         count=models.Count('id')
     )

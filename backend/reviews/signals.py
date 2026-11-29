@@ -5,18 +5,41 @@ from notifications.services import notify, notify_staff
 from .models import Review, Question
 
 
+@receiver(pre_save, sender=Review, dispatch_uid='review_remember_previous_status')
+def remember_previous_review_status(sender, instance, **kwargs):
+    instance._previous_status = (
+        Review.objects.filter(pk=instance.pk).values_list('status', flat=True).first()
+        if instance.pk else None
+    )
+
+
 @receiver(post_save, sender=Review, dispatch_uid='review_created_notify_staff')
 def review_created(sender, instance, created, **kwargs):
-    if not created:
+    if created:
+        if instance.status != Review.PENDING:
+            return
+        notify_staff(
+            'reviews.view_review',
+            type='review',
+            title=f'New {instance.rating}★ review awaiting approval',
+            message=f'{instance.customer.name or "A customer"} reviewed {instance.product.name}.',
+            link='/reviews?status=pending',
+            data={'review_id': instance.id, 'product_id': instance.product_id, 'rating': instance.rating},
+        )
         return
-    notify_staff(
-        'reviews.view_review',
-        type='review',
-        title=f'New {instance.rating}★ review',
-        message=f'{instance.customer.name or "A customer"} reviewed {instance.product.name}.',
-        link='/reviews',
-        data={'review_id': instance.id, 'product_id': instance.product_id, 'rating': instance.rating},
-    )
+
+    # Just published: tell the customer their review is live
+    if (instance.status == Review.PUBLISHED
+            and getattr(instance, '_previous_status', None) != Review.PUBLISHED
+            and instance.customer.user_id):
+        notify(
+            instance.customer.user_id,
+            type='review',
+            title='Your review is live',
+            message=f'Thanks! Your review of {instance.product.name} is now published.',
+            link=f'/product/{instance.product.slug}',
+            data={'review_id': instance.id, 'product_id': instance.product_id},
+        )
 
 
 @receiver(pre_save, sender=Question, dispatch_uid='question_remember_previous_answer')

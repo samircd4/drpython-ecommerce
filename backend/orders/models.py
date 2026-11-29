@@ -224,6 +224,9 @@ class Order(models.Model):
     coupon = models.ForeignKey(
         Coupon, on_delete=models.SET_NULL, null=True, blank=True, related_name='orders')
 
+    # Set when the post-delivery review request is sent, so it goes out once
+    review_requested_at = models.DateTimeField(null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

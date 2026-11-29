@@ -55,11 +55,11 @@ dev_feedback.DevFeedback ──▶ User (created_by, assigned_to)```
 | `PaymentInfo` | `transaction_id`, `is_paid`, `payment_method`, `payment_date`, `paid_from`, `amount` | 1:1 with Order |
 | `Cart` / `CartItem` | `user` (1:1) or `session_key`; `product`, `variant`, `quantity` | |
 | `Checkout` | `cart` (1:1), `shipping_address`, `billing_address`, `email` | |
-| `Order` | `customer` (nullable for guest), contact snapshot (`email`, `full_name`, `phone`, `shipping_address`, `division`, `district`, `sub_district`, `address_type`), `address` FK, `total_amount`, `delivery_charge`, `tax`, `discount`, `order_status`, `payment_info`, `coupon` | Address is **snapshotted as text** so later edits don't change history. Properties: `subtotal`, `grand_total`, `paid_amount`, `due_amount`. `update_total_amount()`. `get_delivery_charge()`. |
+| `Order` | `customer` (nullable for guest), contact snapshot (`email`, `full_name`, `phone`, `shipping_address`, `division`, `district`, `sub_district`, `address_type`), `address` FK, `total_amount`, `delivery_charge`, `tax`, `discount`, `order_status`, `payment_info`, `coupon`, `review_requested_at` (set once the post-delivery review request is sent) | Address is **snapshotted as text** so later edits don't change history. Properties: `subtotal`, `grand_total`, `paid_amount`, `due_amount`. `update_total_amount()`. `get_delivery_charge()`. |
 | `OrderItem` | `order`, `product` (PROTECT), `variant`, `quantity`, `price` | `price` is snapshotted at order time |
 
 ### reviews
-`Review` (product, customer, rating 1–5, comment, image) → `ReviewImage`. `Question` (product, customer, question, answer).
+`Review` (product, customer, `order_item` FK to the delivered purchase (set means verified), rating 1–5, comment, image, `status` `pending`/`published`/`hidden`, `updated_at`; unique per product and customer) → `ReviewImage`. Product `rating` and `reviews_count` count only published reviews. `Question` (product, customer, question, answer).
 
 ### web
 `StoreConfiguration` (singleton: branding, currency and symbol, contact, socials, timezone, `is_cod_enabled`, `is_online_payment_enabled`, wallet numbers, `low_stock_threshold`). `ContactMessage`. `NewsletterSubscription` (unique email). `Notification` (user, type `order_update`, `new_order`, `payment`, `stock`, `review`, `message`, `promotion` or `system`, title, message, link (relative path or URL), `data` JSON, is_read). Create them only through `notifications/services.py` (`notify`, `notify_staff`).
