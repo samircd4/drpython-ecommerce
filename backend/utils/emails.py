@@ -69,7 +69,7 @@ def send_template_email(
         return False
 
 
-def send_order_email(order, template_name, subject):
+def send_order_email(order, template_name, subject, attach_invoice=True):
     """
     Base function to send order-related emails via Brevo.
     Returns True on success, False on failure.
@@ -103,16 +103,17 @@ def send_order_email(order, template_name, subject):
     }
 
     attachments = []
-    try:
-        from utils.pdf import generate_invoice_pdf
-        pdf_content = generate_invoice_pdf(order)
-        if pdf_content:
-            attachments.append((f"invoice_{order.id}.pdf", pdf_content, "application/pdf"))
-    except Exception as e:
-        logger.warning(
-            "Error generating invoice PDF, continuing without attachment.",
-            extra={"order_id": order.id, "error": str(e)},
-        )
+    if attach_invoice:
+        try:
+            from utils.pdf import generate_invoice_pdf
+            pdf_content = generate_invoice_pdf(order)
+            if pdf_content:
+                attachments.append((f"invoice_{order.id}.pdf", pdf_content, "application/pdf"))
+        except Exception as e:
+            logger.warning(
+                "Error generating invoice PDF, continuing without attachment.",
+                extra={"order_id": order.id, "error": str(e)},
+            )
 
     return send_template_email(
         subject=subject,
@@ -151,4 +152,4 @@ def send_order_status_update_email(order):
 
 def send_feedback_request_email(order):
     subject = f"We'd love your feedback! Order #{order.id} | {get_store_branding()['store_name']}"
-    return send_order_email(order, 'order_feedback_email.html', subject)
+    return send_order_email(order, 'order_feedback_email.html', subject, attach_invoice=False)

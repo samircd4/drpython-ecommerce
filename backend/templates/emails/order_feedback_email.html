@@ -24,10 +24,10 @@
                         <td style="padding: 15px 10px;">
                             <h2 style="color: #1e293b; margin: 0 0 15px 0; font-size: 18px;">Hi {{ full_name }},</h2>
                             <p style="color: #475569; font-size: 15px; line-height: 1.5; margin: 0 0 20px 0;">
-                                Your recent order #{{ order.id }} has been delivered! We hope you're loving your new gadgets.
+                                Your recent order #{{ order.id }} has been delivered! We hope you're enjoying your purchase.
                             </p>
                             <p style="color: #475569; font-size: 15px; line-height: 1.5; margin: 0 0 25px 0;">
-                                Could you take a moment to share your experience? Your feedback helps us improve and serves as a guide for other tech lovers.
+                                Could you take a moment to share your experience? Your feedback helps us improve and helps other shoppers choose.
                             </p>
 
                             <!-- CTA -->
@@ -51,7 +51,7 @@
                                             {{ item.quantity }}x {{ item.product.name }}
                                         </td>
                                         <td align="right" style="padding: 10px 0;">
-                                            <a href="{{ frontend_url }}/products/{{ item.product.slug }}/?tab=reviews" style="display: inline-block; padding: 6px 14px; background-color: #7c3aed; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 700; font-size: 12px;">
+                                            <a href="{{ feedback_url }}" style="display: inline-block; padding: 6px 14px; background-color: #7c3aed; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 700; font-size: 12px;">
                                                 Review
                                             </a>
                                         </td>

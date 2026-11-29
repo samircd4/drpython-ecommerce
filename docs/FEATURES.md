@@ -64,7 +64,7 @@ Code pointers are relative to the repo root.
 
 | Feature | Status | Backend | Admin UI |
 |---|---|---|---|
-| Product reviews with rating and images | ✅ | `reviews` app | `pages/Reviews.jsx` |
+| Product reviews with rating and images. Verified buyers only (delivered order), moderated (pending → published/hidden), "Verified purchase" badge, review request email and notification N days after delivery, storefront "review your order" page | ✅ | `reviews` app (`services.py` eligibility, `moderate` and `reviewable` actions), `orders.tasks.send_review_requests_task` | `pages/Reviews.jsx` (status tabs, approve/hide); storefront `pages/OrderReview.jsx`, `UserReview.jsx` |
 | Product Q&A | ✅ | `Question` | `pages/ProductQnA.jsx` |
 | Live chat (guest or customer and staff), text, image, video, replies, reactions, presence, typing, read receipts | ✅ | `chat` app, `ws/chat/` | `pages/Messages.jsx` (`/chats`), `ChatContext`, `useChatSocket` |
 | Contact form | ✅ | `ContactMessage` | `pages/ContactMessages.jsx` |

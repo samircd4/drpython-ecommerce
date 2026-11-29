@@ -48,6 +48,10 @@ class IsReviewOwnerOrReadOnly(permissions.BasePermission):
     Custom permission for reviews.
     Customers edit their own. Staff edit/delete based on perms.
     """
+    def has_permission(self, request, view):
+        # Anyone may read; writing (posting a review or question) needs an account
+        return request.method in permissions.SAFE_METHODS or request.user.is_authenticated
+
     def has_object_permission(self, request, view, obj):
         if request.method in permissions.SAFE_METHODS:
             return True

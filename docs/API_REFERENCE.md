@@ -68,8 +68,12 @@ Auth key: 🌐 public · 👤 authenticated (own data) · 🛠 staff with the mo
 ## Reviews and Q&A
 | Path | Auth | Notes |
 |---|---|---|
-| `reviews/` | 🌐 read, 👤 create, owner or 🛠 edit | `?product=`, `?rating=` |
-| `questions/` | same | `?product=` |
+| `reviews/` | 🌐 read, 👤 create, owner or 🛠 edit | `?product=`, `?rating=`, `?status=`, `?search=`, `?mine=true`. Fields include `status` (`pending`, `published`, `hidden`; read-only) and `is_verified`. Create needs a **delivered** order containing the product (400 otherwise); new reviews start `pending`, and a customer's edit returns the review to `pending`. Visibility: staff with `reviews.view_review` see all; everyone else sees `published` plus their own. Multiple photos: multipart `uploaded_images` |
+| `POST reviews/<id>/moderate/` | 🛠 `reviews.change_review` | `{status: "published" \| "hidden"}`. Product `rating` and `reviews_count` count published reviews only |
+| `GET reviews/reviewable/<order_id>/` | 👤 own order | Products of a delivered order: `product`, `name`, `slug`, `image`, `already_reviewed`, `review_status`. Empty if not delivered, 404 if not the user's order |
+| `questions/` | same as `reviews/` (no moderation) | `?product=` |
+
+Product detail (`products/<slug>/`) embeds published reviews only. Review requests: `orders.tasks.send_review_requests_task` (Celery beat, hourly) emails and notifies registered customers `REVIEW_REQUEST_DELAY_DAYS` after delivery, once per order, with a link to the storefront page `/reviews/<order_id>`.
 
 ## Store and engagement (`web`)
 | Method | Path | Auth |

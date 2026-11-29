@@ -8,10 +8,11 @@ from rest_framework.permissions import (
 )
 from django_filters.rest_framework import DjangoFilterBackend, FilterSet, CharFilter, NumberFilter
 from django.shortcuts import get_object_or_404
-from django.db.models import Q, Min, Max, Sum
+from django.db.models import Q, Min, Max, Sum, Prefetch
 from django.db.models.functions import Coalesce
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
 from api.permissions import StaffHasActionPermission
+from reviews.models import Review
 
 from .models import (
     Product, Category, Brand
@@ -74,6 +75,12 @@ class ProductViewSet(viewsets.ModelViewSet):
     lookup_url_kwarg = "slug"
 
     def get_queryset(self):
+        # Only published reviews appear on the product; pending ones wait for moderation
+        published_reviews = Prefetch(
+            'reviews',
+            queryset=Review.objects.filter(status=Review.PUBLISHED)
+            .select_related('customer').prefetch_related('images').order_by('-created_at'),
+        )
         queryset = (
             Product.objects.all()
             .select_related('brand', 'category')
@@ -81,7 +88,7 @@ class ProductViewSet(viewsets.ModelViewSet):
                 'gallery_images',
                 'specifications',
                 'variants',
-                'reviews__customer'
+                published_reviews,
             )
             .annotate(
                 sold_count=Coalesce(Sum('order_items__quantity'), 0)
