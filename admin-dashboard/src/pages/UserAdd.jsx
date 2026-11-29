@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../Context/AuthContext";
 import { 
     UserPlus, 
     Mail, 
@@ -21,6 +22,9 @@ import Breadcrumb from "../components/Layout/Breadcrumb";
 import toast from "react-hot-toast";
 
 const UserAdd = () => {
+    // Only superusers may grant superuser (enforced by the API too)
+    const { user: currentUser } = useAuth();
+    const canManageSuperusers = !!currentUser?.is_superuser;
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [groups, setGroups] = useState([]);
@@ -385,7 +389,7 @@ const UserAdd = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                     <StatusToggle color="blue" label="Active" desc="Can log in" name="is_active" checked={formData.is_active} onChange={handleChange} />
                                     <StatusToggle color="emerald" label="Staff" desc="Admin access" name="is_staff" checked={formData.is_staff} onChange={handleChange} />
-                                    <StatusToggle color="purple" label="Super" desc="Full root" name="is_superuser" checked={formData.is_superuser} onChange={handleChange} />
+                                    {canManageSuperusers && <StatusToggle color="purple" label="Super" desc="Full root" name="is_superuser" checked={formData.is_superuser} onChange={handleChange} />}
                                 </div>
                             </section>
 

@@ -30,7 +30,7 @@ Auth key: 🌐 public · 👤 authenticated (own data) · 🛠 staff with the mo
 | Customers | `customers/` | 🛠 CRUD. `customers/me/` GET, PUT and PATCH 👤 (the admin uses it as the profile and permission source) |
 | Addresses | `addresses/` | 👤 own, 🛠 all. `addresses/<id>/set_default/` POST |
 | Divisions, Districts, Sub-districts | `divisions/`, `districts/`, `sub-districts/` | 🌐 read. Filter by parent (`?division=`, `?district=`) |
-| Users | `users/` | 🛠 staff and user management |
+| Users | `users/` | 🛠 staff and user management. Only superusers can set `is_superuser` or edit and delete superuser accounts. `password` is hashed on create and update |
 | Groups (roles) | `groups/` | 🛠 |
 | Permissions | `permissions/` | 🛠 list of Django permissions |
 
@@ -101,8 +101,8 @@ Product detail (`products/<slug>/`) embeds published reviews only. Review reques
 |---|---|---|
 | GET | `dashboard/stats/` | 🛠 |
 | GET | `dashboard/analytics/` | 🛠 |
-| GET | `export/<model_name>` | 🛠 (no trailing slash) |
-| POST | `import/<model_name>` | 🛠 multipart CSV or XLSX |
+| GET | `export/<model_name>` | Superuser only (no trailing slash). Includes customer, order and payment data |
+| POST | `import/<model_name>` | Superuser only. Multipart CSV or XLSX |
 | POST | `tracking/block-user/` | 🛠 |
 | CRUD | `dev-feedback/` | 👤 or 🛠 |
 

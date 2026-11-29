@@ -443,6 +443,36 @@ class AdminUserSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'date_joined', 'last_login']
 
+    def validate(self, attrs):
+        """
+        Only superusers may grant or remove superuser, or edit a superuser's account.
+        Otherwise any staff member with auth.change_user could promote themselves.
+        """
+        request = self.context.get('request')
+        actor = getattr(request, 'user', None)
+        if actor is not None and not actor.is_superuser:
+            current = bool(self.instance and self.instance.is_superuser)
+            if 'is_superuser' in attrs and bool(attrs['is_superuser']) != current:
+                raise serializers.ValidationError(
+                    {'is_superuser': 'Only a superuser can grant or remove superuser access.'})
+            if current:
+                raise serializers.ValidationError('Only a superuser can edit a superuser account.')
+        return attrs
+
+    def create(self, validated_data):
+        # Hash the password; ModelSerializer.create would store it as plain text
+        password = validated_data.pop('password', None)
+        groups = validated_data.pop('groups', None)
+        user = User(**validated_data)
+        if password:
+            user.set_password(password)
+        else:
+            user.set_unusable_password()
+        user.save()
+        if groups is not None:
+            user.groups.set(groups)
+        return user
+
     def update(self, instance, validated_data):
         password = validated_data.pop('password', None)
         if password:
