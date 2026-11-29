@@ -8,8 +8,12 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         self.group_name = f'notifications_{self.user_id}'
 
         user = self.scope['user']
-        # Only the owner may listen to their own notification group
+        # Only the owner may listen to their own notification group.
+        # Accept before closing: closing during the handshake becomes an HTTP 403 and the
+        # browser only sees 1006, so clients could never tell "token expired" (4003) apart.
         if user.is_anonymous or str(user.id) != str(self.user_id):
+            self.group_name = None
+            await self.accept()
             await self.close(code=4003)
             return
 
@@ -20,6 +24,8 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         await self.accept()
 
     async def disconnect(self, close_code):
+        if not self.group_name:  # rejected connection never joined a group
+            return
         await self.channel_layer.group_discard(
             self.group_name,
             self.channel_name

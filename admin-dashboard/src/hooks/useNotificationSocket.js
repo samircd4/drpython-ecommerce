@@ -57,9 +57,11 @@ const useNotificationSocket = (userId, onNotification) => {
 
             const socket = new WebSocket(`${WS_URL}?token=${token}`);
             socketRef.current = socket;
+            let opened = false;
 
             socket.onopen = () => {
                 if (isUnmountedRef.current) return;
+                opened = true;
                 setIsConnected(true);
                 reconnectAttemptsRef.current = 0;
             };
@@ -79,7 +81,9 @@ const useNotificationSocket = (userId, onNotification) => {
                 setIsConnected(false);
                 if (event.code === 1000) return;
 
-                if (event.code === AUTH_REJECTED) {
+                // A handshake that never opened (1006) may also be an auth rejection,
+                // e.g. when a proxy hides the 4003 close code
+                if (event.code === AUTH_REJECTED || (!opened && event.code === 1006)) {
                     // Any authenticated request lets the axios interceptor refresh an expired token
                     api.get('/notifications/unread_count/')
                         .then(scheduleReconnect)

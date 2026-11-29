@@ -25,7 +25,7 @@ def eligible_order_item(customer, product):
 
 def reviewable_items(customer, order):
     """Items of a delivered `order`, each paired with the customer's existing review (or None)."""
-    if order.customer_id != customer.id or not order.order_status or \
+    if customer is None or order.customer_id != customer.id or not order.order_status or \
             order.order_status.status_code != OrderStatus.DELIVERED:
         return []
 

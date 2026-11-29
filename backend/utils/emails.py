@@ -72,7 +72,8 @@ def send_template_email(
 def send_order_email(order, template_name, subject, attach_invoice=True):
     """
     Base function to send order-related emails via Brevo.
-    Returns True on success, False on failure.
+    Returns True on success, False when delivery failed (worth retrying), and None
+    when skipped because the order has no email address (phone-only checkout).
     """
     # Safely extract recipient email
     recipient_email = None
@@ -82,11 +83,11 @@ def send_order_email(order, template_name, subject, attach_invoice=True):
         recipient_email = order.customer.user.email
 
     if not recipient_email:
-        logger.warning(
+        logger.info(
             "No email address found for order, skipping email send.",
             extra={"order_id": order.id},
         )
-        return False
+        return None
 
     frontend_url = settings.FRONTEND_URL
     branding = get_store_branding()

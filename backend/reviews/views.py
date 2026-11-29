@@ -1,4 +1,5 @@
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import viewsets, filters
 from rest_framework.decorators import action
@@ -105,6 +106,9 @@ class ReviewViewSet(viewsets.ModelViewSet):
             permission_classes=[IsAuthenticated])
     def reviewable(self, request, order_id=None):
         customer = getattr(request.user, 'customer', None)
+        if customer is None:
+            # Without this, customer=None would match guest orders (customer IS NULL)
+            raise Http404
         order = get_object_or_404(
             Order.objects.select_related('order_status'), pk=order_id, customer=customer)
         rows = [{'item': item, 'review': review} for item, review in reviewable_items(customer, order)]

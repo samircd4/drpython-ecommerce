@@ -152,7 +152,32 @@ class ReviewFlowTests(APITestCase):
         self.assertEqual(self.client.get(f'/reviews/reviewable/{order.id}/').status_code,
                          status.HTTP_404_NOT_FOUND)
 
+    def test_customer_edit_notifies_staff(self):
+        self._order()
+        review = Review.objects.get(pk=self._post_review().data['id'])
+        review.status = Review.PUBLISHED
+        review.save()
+
+        self.client.patch(f'/reviews/{review.id}/', {'comment': 'Updated'})
+        self.assertTrue(Notification.objects.filter(
+            user=self.staff, title='Edited review awaiting approval').exists())
+
+    def test_reviewable_without_customer_profile_is_404(self):
+        guest_order = Order.objects.create(order_status=OrderStatus.get_by_code(OrderStatus.DELIVERED))
+        self.staff.customer.delete()
+        self.client.force_authenticate(User.objects.get(pk=self.staff.pk))
+        response = self.client.get(f'/reviews/reviewable/{guest_order.id}/')
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
     # Review request after delivery
+
+    @override_settings(REVIEW_REQUEST_DELAY_DAYS=3)
+    @patch('utils.emails.send_feedback_request_email', return_value=True)
+    def test_review_request_skips_old_history(self, mock_email):
+        old = self._order()
+        Order.objects.filter(pk=old.pk).update(updated_at=timezone.now() - timedelta(days=90))
+        self.assertEqual(send_review_requests_task(), 0)
+        mock_email.assert_not_called()
 
     @override_settings(REVIEW_REQUEST_DELAY_DAYS=3)
     @patch('utils.emails.send_feedback_request_email', return_value=True)

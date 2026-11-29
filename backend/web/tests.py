@@ -90,9 +90,22 @@ class NotificationSocketTest(TransactionTestCase):
         user = User(id=7, username='owner')
         self.assertTrue(await self._connect(user, 7))
 
-    async def test_other_users_group_is_rejected(self):
+    async def test_other_users_group_is_rejected_with_4003(self):
+        # Accepted, then closed with 4003, so the browser sees the code and can refresh its token
         user = User(id=7, username='owner')
-        self.assertFalse(await self._connect(user, 8))
+        app = _ScopeUserMiddleware(URLRouter(websocket_urlpatterns), user)
+        communicator = WebsocketCommunicator(app, '/ws/notifications/8/')
+        await communicator.connect()
+        message = await communicator.receive_output()
+        self.assertEqual(message, {'type': 'websocket.close', 'code': 4003})
+
+    async def test_anonymous_is_rejected_with_4003(self):
+        from django.contrib.auth.models import AnonymousUser
+        app = _ScopeUserMiddleware(URLRouter(websocket_urlpatterns), AnonymousUser())
+        communicator = WebsocketCommunicator(app, '/ws/notifications/7/')
+        await communicator.connect()
+        message = await communicator.receive_output()
+        self.assertEqual(message['code'], 4003)
 
 
 @override_settings(CHANNEL_LAYERS={'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}})

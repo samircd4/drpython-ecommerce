@@ -8,8 +8,7 @@ from accounts.serializers import AddressSerializer
 from products.models import Product, ProductVariant
 from accounts.models import Address
 from .models import Order, OrderItem, Cart, CartItem, Checkout, PaymentInfo, OrderStatus, Coupon
-from .tasks import enqueue_after_commit, send_order_placed_email_task
-from notifications.services import notify, notify_staff
+from .signals import order_placed
 
 from drf_spectacular.utils import extend_schema_field
 
@@ -506,32 +505,9 @@ class OrderSerializer(serializers.ModelSerializer):
                 order.total_amount = total
                 order.save()
 
-            # "Order placed" email and notifications AFTER items and totals are saved,
-            # delivered once the transaction commits.
-            try:
-                enqueue_after_commit(send_order_placed_email_task, order.id)
-
-                customer_name = order.full_name or 'Guest'
-                notify_staff(
-                    'orders.view_order',
-                    type='new_order',
-                    title='New Order Received',
-                    message=f'Order #{order.id} from {customer_name} — ৳{order.total_amount}',
-                    link=f'/orders?search={order.id}',
-                    data={'order_id': order.id, 'customer': customer_name, 'amount': str(order.total_amount)},
-                )
-
-                if order.customer and order.customer.user_id:
-                    notify(
-                        order.customer.user_id,
-                        type='order_update',
-                        title=f'Order #{order.id} — Placed',
-                        message=f'Your order #{order.id} has been placed successfully.',
-                        link=f'/order-tracking/{order.id}',
-                        data={'order_id': order.id},
-                    )
-            except Exception:
-                logger.exception('Error in post-order triggers', extra={'order_id': order.id})
+            # "Order placed" email and notifications (orders/signals.py), sent only now
+            # that items and totals are saved, and delivered once the transaction commits.
+            order_placed.send(sender=Order, order=order)
 
             # If payment method is sslcommerz, initiate SSLCommerz payment session
             if p_method == 'sslcommerz':
